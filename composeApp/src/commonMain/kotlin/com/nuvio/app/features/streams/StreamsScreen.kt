@@ -697,7 +697,37 @@ internal fun StreamList(
     resumeProgressFraction: Float?,
     modifier: Modifier = Modifier,
 ) {
-    val filteredGroups = uiState.filteredGroups
+    val baseGroups = uiState.filteredGroups
+    val indexers = remember(baseGroups) {
+        baseGroups.flatMap { it.streams }
+            .mapNotNull { stream ->
+                (stream.sourceName ?: stream.clientResolve?.stream?.raw?.indexer)
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            }
+            .distinctBy { it.lowercase() }
+            .sortedBy { it.lowercase() }
+    }
+    var selectedIndexer by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(indexers, selectedIndexer) {
+        if (selectedIndexer != null && indexers.none { it.equals(selectedIndexer, ignoreCase = true) }) {
+            selectedIndexer = null
+        }
+    }
+    val filteredGroups = remember(baseGroups, selectedIndexer) {
+        if (selectedIndexer == null) {
+            baseGroups
+        } else {
+            baseGroups.mapNotNull { group ->
+                val streams = group.streams.filter { stream ->
+                    (stream.sourceName ?: stream.clientResolve?.stream?.raw?.indexer)
+                        ?.trim()
+                        ?.equals(selectedIndexer, ignoreCase = true) == true
+                }
+                if (streams.isNotEmpty() || group.isLoading) group.copy(streams = streams) else null
+            }
+        }
+    }
     val hasGroups = filteredGroups.isNotEmpty()
     val hasAnyStreams = filteredGroups.any { it.streams.isNotEmpty() }
     val anyLoading = filteredGroups.any { it.isLoading }
@@ -732,6 +762,13 @@ internal fun StreamList(
         ),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
+        item(key = "indexer_filter") {
+            IndexerFilterMenu(
+                indexers = indexers,
+                selectedIndexer = selectedIndexer,
+                onSelected = { selectedIndexer = it },
+            )
+        }
         sharedStream?.let { shared ->
             item(key = "shared_stream") {
                 Column {
