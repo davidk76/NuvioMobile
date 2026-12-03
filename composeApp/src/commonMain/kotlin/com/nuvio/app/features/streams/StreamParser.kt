@@ -50,6 +50,11 @@ object StreamParser {
                 externalUrl = externalUrl,
                 ytId = ytId,
                 sources = obj.stringList("sources"),
+                // Prefer the add-on's explicit source label, then expose the Prowlarr
+                // indexer carried by the resolver metadata for filtering in the UI.
+                sourceName = obj.string("sourceName")
+                    ?: obj.string("indexer")
+                    ?: clientResolve?.stream?.raw?.indexer,
                 addonName = addonName,
                 addonId = addonId,
                 addonLogo = addonLogo,
